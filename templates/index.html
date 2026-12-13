@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>FFmpeg Lab</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@500;700;800&family=IBM+Plex+Mono:wght@400;500&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <div class="noise" aria-hidden="true"></div>
+  <header class="top">
+    <div class="brand-block">
+      <p class="eyebrow">Local media workshop</p>
+      <h1 class="brand">FFmpeg Lab</h1>
+      <p class="lede">Convert images, cut audio, reshape video — every run shows the exact command.</p>
+    </div>
+    <div class="status" id="status">Checking ffmpeg…</div>
+  </header>
+
+  <nav class="tabs" id="tabs" role="tablist">
+    <button class="tab active" data-panel="probe" role="tab">Probe</button>
+    <button class="tab" data-panel="image" role="tab">Images</button>
+    <button class="tab" data-panel="audio" role="tab">Audio</button>
+    <button class="tab" data-panel="video" role="tab">Video</button>
+    <button class="tab" data-panel="cut" role="tab">Cut / Trim</button>
+    <button class="tab" data-panel="tools" role="tab">Tools</button>
+    <button class="tab" data-panel="raw" role="tab">Raw</button>
+  </nav>
+
+  <main>
+    <section class="panel active" id="panel-probe">
+      <h2>Probe media</h2>
+      <p class="hint">Inspect streams, codecs, duration, and bitrate with ffprobe.</p>
+      <form class="job" data-endpoint="/api/probe">
+        <label class="drop">
+          <input type="file" name="file" required />
+          <span>Drop a file or click to choose</span>
+        </label>
+        <button type="submit">Probe</button>
+      </form>
+    </section>
+
+    <section class="panel" id="panel-image">
+      <h2>Convert images</h2>
+      <p class="hint">PNG → JPG, WebP → JPG, resize, and more.</p>
+      <form class="job" data-endpoint="/api/convert-image">
+        <label class="drop">
+          <input type="file" name="file" accept="image/*" required />
+          <span>Drop an image or click to choose</span>
+        </label>
+        <div class="grid">
+          <label>Format
+            <select name="format">
+              <option value="jpg">JPG</option>
+              <option value="png">PNG</option>
+              <option value="webp">WebP</option>
+              <option value="bmp">BMP</option>
+              <option value="gif">GIF</option>
+              <option value="avif">AVIF</option>
+            </select>
+          </label>
+          <label>Quality (1=best … 31=worst)
+            <input name="quality" type="number" min="1" max="31" value="2" />
+          </label>
+          <label>Width (px, optional)
+            <input name="width" type="number" min="1" placeholder="auto" />
+          </label>
+          <label>Height (px, optional)
+            <input name="height" type="number" min="1" placeholder="auto" />
+          </label>
+        </div>
+        <button type="submit">Convert image</button>
+      </form>
+    </section>
+
+    <section class="panel" id="panel-audio">
+      <h2>Convert audio</h2>
+      <p class="hint">Re-encode between mp3, wav, flac, aac, ogg, opus.</p>
+      <form class="job" data-endpoint="/api/convert-audio">
+        <label class="drop">
+          <input type="file" name="file" accept="audio/*,video/*" required />
+          <span>Drop audio (or video) or click to choose</span>
+        </label>
+        <div class="grid">
+          <label>Format
+            <select name="format">
+              <option value="mp3">MP3</option>
+              <option value="wav">WAV</option>
+              <option value="flac">FLAC</option>
+              <option value="aac">AAC</option>
+              <option value="m4a">M4A</option>
+              <option value="ogg">OGG</option>
+              <option value="opus">Opus</option>
+            </select>
+          </label>
+          <label>Bitrate
+            <select name="bitrate">
+              <option>128k</option>
+              <option selected>192k</option>
+              <option>256k</option>
+              <option>320k</option>
+            </select>
+          </label>
+          <label>Sample rate
+            <select name="sample_rate">
+              <option value="">Keep</option>
+              <option value="44100">44100</option>
+              <option value="48000">48000</option>
+              <option value="22050">22050</option>
+            </select>
+          </label>
+          <label>Channels
+            <select name="channels">
+              <option value="">Keep</option>
+              <option value="1">Mono</option>
+              <option value="2">Stereo</option>
+            </select>
+          </label>
+        </div>
+        <button type="submit">Convert audio</button>
+      </form>
+    </section>
+
+    <section class="panel" id="panel-video">
+      <h2>Convert video</h2>
+      <p class="hint">Transcode to mp4/webm/mkv or bake a palette GIF.</p>
+      <form class="job" data-endpoint="/api/convert-video">
+        <label class="drop">
+          <input type="file" name="file" accept="video/*,image/gif" required />
+          <span>Drop a video or click to choose</span>
+        </label>
+        <div class="grid">
+          <label>Format
+            <select name="format" id="video-format">
+              <option value="mp4">MP4</option>
+              <option value="webm">WebM</option>
+              <option value="mkv">MKV</option>
+              <option value="mov">MOV</option>
+              <option value="gif">GIF</option>
+            </select>
+          </label>
+          <label>CRF (lower = better)
+            <input name="crf" type="number" min="0" max="51" value="23" />
+          </label>
+          <label>Preset
+            <select name="preset">
+              <option>ultrafast</option>
+              <option>fast</option>
+              <option selected>medium</option>
+              <option>slow</option>
+            </select>
+          </label>
+          <label>Scale (e.g. 1280:-1)
+            <input name="scale" placeholder="keep size" />
+          </label>
+          <label>Audio
+            <select name="audio">
+              <option value="keep">Keep</option>
+              <option value="strip">Strip</option>
+            </select>
+          </label>
+          <label>GIF fps
+            <input name="fps" type="number" value="12" />
+          </label>
+          <label>GIF width
+            <input name="width" type="number" value="480" />
+          </label>
+        </div>
+        <button type="submit">Convert video</button>
+      </form>
+    </section>
+
+    <section class="panel" id="panel-cut">
+      <h2>Cut / trim</h2>
+      <p class="hint">Slice audio or video by start time and duration. Times like <code>00:00:05</code> or <code>12.5</code>.</p>
+      <form class="job" data-endpoint="/api/cut">
+        <label class="drop">
+          <input type="file" name="file" accept="audio/*,video/*" required />
+          <span>Drop media or click to choose</span>
+        </label>
+        <div class="grid">
+          <label>Start
+            <input name="start" value="00:00:00" required />
+          </label>
+          <label>Duration (optional)
+            <input name="duration" placeholder="00:00:10" />
+          </label>
+          <label>End (optional)
+            <input name="end" placeholder="00:01:00" />
+          </label>
+          <label>Output format
+            <input name="format" placeholder="same as input" />
+          </label>
+          <label>Mode
+            <select name="mode">
+              <option value="copy">Stream copy (fast)</option>
+              <option value="reencode">Re-encode (accurate)</option>
+            </select>
+          </label>
+        </div>
+        <button type="submit">Cut media</button>
+      </form>
+    </section>
+
+    <section class="panel" id="panel-tools">
+      <h2>Handy tools</h2>
+      <div class="tool-stack">
+        <form class="job" data-endpoint="/api/extract-audio">
+          <h3>Extract audio</h3>
+          <label class="drop">
+            <input type="file" name="file" accept="video/*,audio/*" required />
+            <span>Video or container</span>
+          </label>
+          <div class="grid">
+            <label>Format
+              <select name="format">
+                <option value="mp3">MP3</option>
+                <option value="wav">WAV</option>
+                <option value="flac">FLAC</option>
+                <option value="aac">AAC</option>
+                <option value="m4a">M4A</option>
+              </select>
+            </label>
+            <label>Bitrate
+              <select name="bitrate">
+                <option>192k</option>
+                <option>256k</option>
+                <option>320k</option>
+              </select>
+            </label>
+          </div>
+          <button type="submit">Extract</button>
+        </form>
+
+        <form class="job" data-endpoint="/api/mute">
+          <h3>Mute video</h3>
+          <label class="drop">
+            <input type="file" name="file" accept="video/*" required />
+            <span>Video file</span>
+          </label>
+          <button type="submit">Strip audio track</button>
+        </form>
+
+        <form class="job" data-endpoint="/api/speed">
+          <h3>Change speed</h3>
+          <label class="drop">
+            <input type="file" name="file" accept="audio/*,video/*" required />
+            <span>Audio or video</span>
+          </label>
+          <div class="grid">
+            <label>Factor (2 = 2× faster)
+              <input name="factor" type="number" step="0.1" min="0.1" max="16" value="2" />
+            </label>
+            <label>Media type
+              <select name="media">
+                <option value="video">Video (+ audio if present)</option>
+                <option value="audio">Audio only</option>
+              </select>
+            </label>
+          </div>
+          <button type="submit">Apply speed</button>
+        </form>
+
+        <form class="job" data-endpoint="/api/volume">
+          <h3>Adjust volume</h3>
+          <label class="drop">
+            <input type="file" name="file" accept="audio/*,video/*" required />
+            <span>Audio or video</span>
+          </label>
+          <label>Volume multiplier (0.5 quieter, 2 louder)
+            <input name="volume" value="1.5" />
+          </label>
+          <button type="submit">Adjust volume</button>
+        </form>
+
+        <form class="job" data-endpoint="/api/rotate">
+          <h3>Rotate / flip</h3>
+          <label class="drop">
+            <input type="file" name="file" accept="video/*,image/*" required />
+            <span>Video or image</span>
+          </label>
+          <label>Transform
+            <select name="transform">
+              <option value="90">Rotate 90° CW</option>
+              <option value="180">Rotate 180°</option>
+              <option value="270">Rotate 90° CCW</option>
+              <option value="hflip">Flip horizontal</option>
+              <option value="vflip">Flip vertical</option>
+            </select>
+          </label>
+          <button type="submit">Transform</button>
+        </form>
+
+        <form class="job" data-endpoint="/api/extract-frame">
+          <h3>Extract frame</h3>
+          <label class="drop">
+            <input type="file" name="file" accept="video/*" required />
+            <span>Video file</span>
+          </label>
+          <div class="grid">
+            <label>Timestamp
+              <input name="timestamp" value="00:00:01" />
+            </label>
+            <label>Format
+              <select name="format">
+                <option value="png">PNG</option>
+                <option value="jpg">JPG</option>
+                <option value="webp">WebP</option>
+              </select>
+            </label>
+          </div>
+          <button type="submit">Grab frame</button>
+        </form>
+      </div>
+    </section>
+
+    <section class="panel" id="panel-raw">
+      <h2>Raw ffmpeg args</h2>
+      <p class="hint">Extra args after <code>-i input</code>. Use <code>{input}</code> / <code>{output}</code> if you need full control. Shell metacharacters blocked.</p>
+      <form class="job" data-endpoint="/api/raw">
+        <label class="drop">
+          <input type="file" name="file" required />
+          <span>Input file</span>
+        </label>
+        <label>Args
+          <input name="args" placeholder="-vf scale=640:-1 -c:a copy" required />
+        </label>
+        <label>Output extension
+          <input name="format" value="mp4" />
+        </label>
+        <button type="submit">Run ffmpeg</button>
+      </form>
+    </section>
+
+    <aside class="result" id="result" hidden>
+      <h2>Result</h2>
+      <div id="result-body"></div>
+    </aside>
+  </main>
+
+  <footer>
+    <p>Files stay on this machine in <code>uploads/</code> and <code>outputs/</code>. Bound to localhost only.</p>
+  </footer>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
