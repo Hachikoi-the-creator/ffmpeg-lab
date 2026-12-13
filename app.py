@@ -2,29 +2,21 @@
 
 from __future__ import annotations
 
-import hmac
 import json
 import os
 import re
-import secrets
 import shutil
 import subprocess
-import threading
-import time
 import uuid
-from datetime import timedelta
 from pathlib import Path
 
 from flask import (
     Flask,
     abort,
     jsonify,
-    redirect,
     render_template,
     request,
     send_from_directory,
-    session,
-    url_for,
 )
 from werkzeug.utils import secure_filename
 
@@ -36,86 +28,6 @@ OUTPUTS.mkdir(exist_ok=True)
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 512 * 1024 * 1024  # 512 MB
-
-
-# --- PIN gate ---------------------------------------------------------------
-# The PIN comes from FFLAB_PIN, else from .pin (created with 6 random digits on
-# first run). The session key lives in .secret_key so logins survive restarts.
-
-def _read_or_create(path: Path, make) -> str:
-    if path.is_file():
-        value = path.read_text().strip()
-        if value:
-            return value
-    value = make()
-    path.write_text(value + "\n")
-    path.chmod(0o600)
-    return value
-
-
-PIN = os.environ.get("FFLAB_PIN") or _read_or_create(
-    BASE / ".pin", lambda: f"{secrets.randbelow(10**6):06d}"
-)
-app.secret_key = _read_or_create(BASE / ".secret_key", lambda: secrets.token_hex(32))
-app.config.update(
-    SESSION_COOKIE_HTTPONLY=True,
-    SESSION_COOKIE_SAMESITE="Lax",
-    PERMANENT_SESSION_LIFETIME=timedelta(days=30),
-)
-
-# Global throttle: behind a tunnel every client looks like 127.0.0.1, so a
-# per-IP limit would be useless. 5 wrong PINs lock the login for 5 minutes.
-MAX_FAILS = 5
-LOCK_SECONDS = 300
-_fail_lock = threading.Lock()
-_fails = 0
-_locked_until = 0.0
-
-OPEN_ENDPOINTS = {"login", "static"}
-
-
-@app.before_request
-def require_pin():
-    if session.get("authed") or request.endpoint in OPEN_ENDPOINTS:
-        return None
-    if request.path.startswith("/api/"):
-        return jsonify({"error": "PIN required", "login": url_for("login")}), 401
-    return redirect(url_for("login"))
-
-
-@app.route("/login", methods=["GET", "POST"])
-def login():
-    global _fails, _locked_until
-    error = None
-    if request.method == "POST":
-        with _fail_lock:
-            now = time.monotonic()
-            if now < _locked_until:
-                wait = int(_locked_until - now) + 1
-                error = f"Too many wrong PINs. Try again in {wait}s."
-            elif hmac.compare_digest(
-                (request.form.get("pin") or "").strip().encode(), PIN.encode()
-            ):
-                _fails = 0
-                session.clear()
-                session.permanent = True
-                session["authed"] = True
-                return redirect(url_for("index"))
-            else:
-                _fails += 1
-                if _fails >= MAX_FAILS:
-                    _fails = 0
-                    _locked_until = now + LOCK_SECONDS
-                    error = f"Too many wrong PINs. Locked for {LOCK_SECONDS // 60} minutes."
-                else:
-                    error = "Wrong PIN."
-    return render_template("login.html", error=error), (401 if error else 200)
-
-
-@app.post("/logout")
-def logout():
-    session.clear()
-    return redirect(url_for("login"))
 
 SAFE_NAME = re.compile(r"[^A-Za-z0-9._-]+")
 
@@ -688,7 +600,6 @@ def raw_ffmpeg():
 
 
 if __name__ == "__main__":
-    print(f" * FFmpeg Lab PIN: {PIN}", flush=True)
     # The Werkzeug debugger allows running code from the browser, so it stays
-    # off unless asked for (it must never be reachable through a tunnel).
+    # off unless asked for (it must never be reachable from another device).
     app.run(host="127.0.0.1", port=5055, debug=os.environ.get("FFLAB_DEBUG") == "1")

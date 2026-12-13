@@ -5,5 +5,3 @@ __pycache__/
 .venv/
 venv/
 .env
-.pin
-.secret_key

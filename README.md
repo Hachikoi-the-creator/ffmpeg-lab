@@ -50,11 +50,9 @@ python app.py
 
 Open **http://127.0.0.1:5055**
 
-On startup the terminal prints the **PIN** (e.g. ` * FFmpeg Lab PIN: 482913`). Every device needs it once; logins last 30 days.
+The Werkzeug debugger is off; set `FFLAB_DEBUG=1` only for local development.
 
-- The PIN is 6 random digits, generated on first run and kept in `.pin` (gitignored). Delete `.pin` and restart for a new one, or set `FFLAB_PIN=...` to choose your own.
-- 5 wrong PINs lock the login for 5 minutes.
-- The Werkzeug debugger is off; set `FFLAB_DEBUG=1` only for local development, never behind a tunnel.
+**From other devices (Tailscale):** the app binds to `127.0.0.1` only. On the machine running it, `tailscale serve --bg 5055` shares it over HTTPS with your tailnet at `https://<machine-name>.<tailnet>.ts.net`. Undo with `tailscale serve reset`.
 
 Stop the server with `Ctrl+C`. Uploaded and generated files are gitignored; delete `uploads/` and `outputs/` anytime to reclaim disk space.
 
