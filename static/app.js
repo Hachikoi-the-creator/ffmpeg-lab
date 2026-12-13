@@ -73,6 +73,10 @@ document.querySelectorAll("form.job").forEach((form) => {
 
     try {
       const res = await fetch(endpoint, { method: "POST", body: fd });
+      if (res.status === 401) {
+        window.location.href = "/login";
+        return;
+      }
       const data = await res.json();
       if (!res.ok || data.error) {
         showResult(
@@ -119,7 +123,13 @@ function escapeHtml(s) {
 wireDrops();
 
 fetch("/api/health")
-  .then((r) => r.json())
+  .then((r) => {
+    if (r.status === 401) {
+      window.location.href = "/login";
+      throw new Error("PIN required");
+    }
+    return r.json();
+  })
   .then((data) => {
     if (data.ok) {
       statusEl.textContent = data.ffmpeg;
